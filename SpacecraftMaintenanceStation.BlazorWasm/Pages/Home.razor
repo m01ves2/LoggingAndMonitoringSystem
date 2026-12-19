@@ -1,0 +1,354 @@
+﻿@page "/"
+@using System.Text.Json
+@using SpacecraftMaintenanceStation.BlazorWasm.Models
+
+@inject HttpClient Http
+@inject DialogService DialogService
+
+<ErrorToast Message="@ErrorMessage" OnDismiss="ClearError" />
+
+<PageTitle>Spacecraft Maintenance Station</PageTitle>
+
+<header class="d-flex flex-column gap-4 flex-md-row justify-content-md-between align-items-md-center mb-3">
+    <h1 class="h4 mb-0">Week Schedule:</h1>
+    <div class="d-flex align-items-center gap-2">
+        @if (_isLoading) {
+            <p>Checking bays schedules...</p>
+        }
+        else {
+            <label for="bay-select" class="text-nowrap">Choose a bay:</label>
+
+            <select id="bay-select" @bind="_selectedBayId" @bind:after="LoadMaintenanceRequestsAsync" class="form-select form-select-sm w-auto">
+                @foreach (var bay in _bays) {
+                    <option value="@bay.Id">@bay.Name</option>
+                }
+            </select>
+        }
+    </div>
+</header>
+
+
+<section>
+    @if (_selectedBayId != null) {
+       
+        <RadzenScheduler @ref=@scheduler
+                         AllowDateSelection="true"
+                         style="height: 670px;"
+                         TItem="MaintenanceRequestModel"
+                         Data=@_requests
+                         StartProperty="@nameof(MaintenanceRequestModel.LocalStartTime)"
+                         EndProperty="@nameof(MaintenanceRequestModel.LocalEndTime)"
+                         ShowHeader=@showHeader
+                         TextProperty="@nameof(MaintenanceRequestModel.CalendarText)"
+                         @key="_schedulerKey"
+                         Date="@_schedulerDate"
+                         LoadData=@OnLoadData
+                         SlotRender=@OnSlotRender
+                         SlotSelect=@OnSlotSelect
+                         AppointmentRender=@OnAppointmentRender
+                         AppointmentSelect=@OnAppointmentSelect
+                         AppointmentMove=@OnAppointmentMove
+                         AppointmentResize=@OnAppointmentResize>
+
+            <RadzenWeekView StartTime="@TimeSpan.Zero"
+                            EndTime="@TimeSpan.FromHours(24)" MinutesPerSlot="60" />
+        </RadzenScheduler>
+    }
+</section>
+
+
+@code {
+    RadzenScheduler<MaintenanceRequestModel> scheduler;
+    bool showHeader = true;
+
+    private bool _isLoading = true;
+    protected string? ErrorMessage { get; private set; }
+    private int _schedulerKey;
+    private DateTime _schedulerDate = DateTime.Today;
+
+    private BayModel[] _bays = [];
+    private int? _selectedBayId = null;
+    private DateTime _start;
+    private DateTime _end;
+
+    private MaintenanceRequestModel[] _requests = [];
+
+    private async Task LoadBaysAsync()
+    {
+        var url = $"api/bays";
+
+        HttpResponseMessage response;
+        try {
+            response = await Http.GetAsync(url);
+        }
+        catch (HttpRequestException) {
+            ErrorMessage = "Couldn't reach the server. Please try again later.";
+            return;
+        }
+
+        if (response.IsSuccessStatusCode) {
+            _bays = await response.Content.ReadFromJsonAsync<BayModel[]>() ?? [];
+        }
+        else
+            await ReadErrorAsync(response);
+    }
+
+    private async Task LoadMaintenanceRequestsAsync()
+    {
+        if (_selectedBayId == null)
+            return;
+
+        var startUtc = _start.ToUniversalTime();
+        var endUtc = _end.ToUniversalTime();
+
+        var url = $"api/maintenanceRequests?bayId={_selectedBayId}&startTime={startUtc:O}&endTime={endUtc:O}";
+
+        HttpResponseMessage response;
+        try {
+            response = await Http.GetAsync(url);
+        }
+        catch (HttpRequestException) {
+            ErrorMessage = "Couldn't reach the server. Please try again later.";
+            return;
+        }
+
+        if (response.IsSuccessStatusCode) {
+            _requests = await response.Content.ReadFromJsonAsync<MaintenanceRequestModel[]>() ?? [];
+        }
+        else
+            await ReadErrorAsync(response);
+
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try {
+            await LoadBaysAsync();
+
+            if (_bays.Length > 0) {
+                _selectedBayId = _bays[0].Id;
+            }
+        }
+        finally {
+            _isLoading = false;
+        }
+    }
+
+    async Task OnLoadData(SchedulerLoadDataEventArgs args)
+    {
+        _start = args.Start;
+        _end = args.End;
+
+        if (_selectedBayId != null) {
+            await LoadMaintenanceRequestsAsync();
+        }
+    }
+
+    void OnSlotRender(SchedulerSlotRenderEventArgs args)
+    {
+        // Highlight available week
+        var nowTime = DateTime.UtcNow.ToLocalTime();
+
+        if (args.Start >= nowTime && args.Start <= nowTime.AddDays(7)) {
+            args.Attributes["style"] = "background: var(--rz-scheduler-highlight-background-color, rgba(255,220,40,.2));";
+        }
+    }
+
+    async Task OnSlotSelect(SchedulerSlotSelectEventArgs args)
+    {
+        var data = await DialogService.OpenAsync<AddMaintenanceRequestPage>(
+                "Add maintenance request",
+                  new Dictionary<string, object?>
+                  {
+                      ["Start"] = args.Start,
+                      ["End"] = args.End
+                  }
+        );
+
+        if (data is AddMaintenanceRequestModel form) {
+
+            var newRequest = new MaintenanceRequestModel(
+                                    (int)_selectedBayId!,
+                                    0,
+                                    form.SpaceCraftRegistrationNumber,
+                                    form.CustomerName,
+                                    form.ContactPhone,
+                                    form.LocalStartTime.ToUniversalTime(),
+                                    form.LocalEndTime.ToUniversalTime(),
+                                    form.ProblemDescription,
+                                    string.Empty,
+                                    MaintenanceStatus.Pending);
+
+            var url = $"api/maintenanceRequests";
+            HttpResponseMessage response;
+            try {
+                response = await Http.PostAsJsonAsync(url, newRequest);
+            }
+            catch (HttpRequestException) {
+                ErrorMessage = "Couldn't reach the server. Please try again later.";
+                RecreateScheduler();
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode) {
+                await ReadErrorAsync(response);
+            }
+
+            await scheduler.Reload();
+        }
+    }
+
+    async Task OnAppointmentSelect(SchedulerAppointmentSelectEventArgs<MaintenanceRequestModel> args)
+    {
+        var request = args.Data;
+
+        var copy = new EditMaintenanceRequestModel
+        {
+            BayId = request.BayId,
+            Id = request.Id,
+            SpaceCraftRegistrationNumber = request.SpaceCraftRegistrationNumber,
+            CustomerName = request.CustomerName,
+            ContactPhone = request.ContactPhone,
+            LocalStartTime = request.LocalStartTime,
+            LocalEndTime = request.LocalEndTime,
+            ProblemDescription = request.ProblemDescription,
+        };
+
+        var data = await DialogService.OpenAsync<EditMaintenanceRequestPage>(
+            "Edit maintenance request",
+            new Dictionary<string, object?>
+            {
+                [nameof(EditMaintenanceRequestPage.Model)] = copy
+            });
+
+        if (data is EditMaintenanceRequestModel form) {
+
+            var newRequest = new MaintenanceRequestModel(
+                                    form.BayId,
+                                    form.Id,
+                                    form.SpaceCraftRegistrationNumber,
+                                    form.CustomerName,
+                                    form.ContactPhone,
+                                    form.LocalStartTime.ToUniversalTime(),
+                                    form.LocalEndTime.ToUniversalTime(),
+                                    form.ProblemDescription,
+                                    string.Empty,
+                                    MaintenanceStatus.Pending);
+
+
+            var url = $"api/maintenanceRequests";
+
+            HttpResponseMessage response;
+            try {
+                response = await Http.PutAsJsonAsync(url, newRequest);
+            }
+            catch (HttpRequestException) {
+                ErrorMessage = "Couldn't reach the server. Please try again later.";
+                RecreateScheduler();
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode) {
+                await ReadErrorAsync(response);
+            }
+
+            await scheduler.Reload();
+        }
+    }
+
+    void OnAppointmentRender(SchedulerAppointmentRenderEventArgs<MaintenanceRequestModel> args)
+    {
+        // Never call StateHasChanged in AppointmentRender - would lead to infinite loop
+        switch (args.Data.Status) {
+            case MaintenanceStatus.Pending:
+                args.Attributes["style"] = "background: blue";
+                break;
+            case MaintenanceStatus.InProgress:
+                args.Attributes["style"] = "background: orange";
+                break;
+            case MaintenanceStatus.Finished:
+                args.Attributes["style"] = "background: green";
+                break;
+            case MaintenanceStatus.Cancelled:
+                args.Attributes["style"] = "background: red";
+                break;
+            default:
+                break;
+        }
+    }
+
+
+    async Task OnAppointmentMove(SchedulerAppointmentMoveEventArgs args)
+    {
+        if (args.Appointment.Data is not MaintenanceRequestModel request)
+            return;
+
+        var startUtc = request.StartTime.Add(args.TimeSpan).ToUniversalTime();
+        var endUtc = request.EndTime.Add(args.TimeSpan).ToUniversalTime();
+
+        var resized = request with { StartTime = startUtc, EndTime = endUtc };
+
+        var response = await Http.PutAsJsonAsync($"api/maintenanceRequests", resized);
+
+        if (!response.IsSuccessStatusCode) {
+            await ReadErrorAsync(response);
+            RecreateScheduler();
+            return;
+        }
+
+        await scheduler.Reload();
+    }
+
+    async Task OnAppointmentResize(SchedulerAppointmentResizeEventArgs args)
+    {
+        if (args.Appointment.Data is not MaintenanceRequestModel request)
+            return;
+
+        var startUtc = args.Start.ToUniversalTime();
+        var endUtc = args.End.ToUniversalTime();
+
+        var moved = request with { StartTime = startUtc, EndTime = endUtc };
+
+        HttpResponseMessage response;
+        try {
+            response = await Http.PutAsJsonAsync($"api/maintenanceRequests", moved);
+        }
+        catch (HttpRequestException) {
+            ErrorMessage = "Couldn't reach the server. Please try again later.";
+            RecreateScheduler();
+            return;
+        }
+
+        if (!response.IsSuccessStatusCode) {
+            await ReadErrorAsync(response);
+            RecreateScheduler();
+            return;
+        }
+
+        await scheduler.Reload();
+    }
+
+    private protected async Task ReadErrorAsync(HttpResponseMessage response)
+    {
+        try {
+            var error = await response.Content.ReadFromJsonAsync<ApiErrorResponseModel>();
+
+            if (!string.IsNullOrWhiteSpace(error?.Message)) {
+                ErrorMessage = error.Message;
+                return;
+            }
+        }
+        catch (JsonException) {
+        }
+
+        ErrorMessage = $"Request failed with status code {(int)response.StatusCode} ({response.StatusCode}).";
+    }
+
+    private void RecreateScheduler()
+    {
+        _schedulerKey++;
+        _schedulerDate = scheduler.CurrentDate;
+    }
+
+    private void ClearError() => ErrorMessage = null;
+}

@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: spacecraft_maintenance
+      POSTGRES_USER: spacecraft
+      POSTGRES_PASSWORD: spacecraft_local_dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - spacecraft-pgdata:/var/lib/postgresql/data
+
+  api:
+    image: spacecraft-api:dev
+    build: 
+      context: .
+      dockerfile: SpacecraftMaintenanceStation.API/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=spacecraft_maintenance;Username=spacecraft;Password=spacecraft_local_dev"
+      DemoData__ResetOnStartup: "false"
+    ports:
+      - "127.0.0.1:5110:8080"
+
+  wasm:
+    image: spacecraft-wasm:dev
+    build: 
+      context: .
+      dockerfile: SpacecraftMaintenanceStation.BlazorWasm/Dockerfile
+    depends_on: [api]  
+    ports:
+      - "8088:80"
+
+volumes:
+  spacecraft-pgdata:
+    external: true

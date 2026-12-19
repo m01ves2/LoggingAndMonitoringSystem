@@ -1,0 +1,68 @@
+﻿@implements IDisposable
+
+@if (!string.IsNullOrEmpty(_message)) {
+    <div class="toast-container position-fixed top-0 end-0 p-3"
+         style="z-index: 1100;">
+        <div class="toast show" role="alert">
+            <div class="toast-header">
+                <strong class="me-auto">Error</strong>
+
+                <button type="button" class="btn-close" @onclick="Close"></button>
+            </div>
+
+            <div class="toast-body">@_message</div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string? Message { get; set; }
+
+    private string? _message;
+    private CancellationTokenSource? _cts;
+
+    [Parameter]
+    public EventCallback OnDismiss { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Message == _message)
+            return;
+
+        _message = Message;
+
+        _cts?.Cancel();
+        _cts?.Dispose();
+
+        if (string.IsNullOrEmpty(_message))
+            return;
+
+        _cts = new CancellationTokenSource();
+
+        try {
+            await Task.Delay(TimeSpan.FromSeconds(5), _cts.Token);
+
+            await Close();
+        }
+        catch (OperationCanceledException) {
+        }
+    }
+
+    private async Task Close()
+    {
+        _cts?.Cancel();
+
+        _message = null;
+
+        await OnDismiss.InvokeAsync();
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

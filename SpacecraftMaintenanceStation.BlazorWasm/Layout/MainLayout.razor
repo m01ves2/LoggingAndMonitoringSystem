@@ -1,0 +1,51 @@
+﻿@inherits LayoutComponentBase
+
+<HeadContent>
+    <RadzenTheme Theme="material" />@* компонент Radzen, который подключает стили темы Material. *@
+</HeadContent>
+
+<div class="d-flex flex-column min-vh-100">
+    <div class="container py-3 flex-grow-1">
+
+        <header class="site-header d-flex align-items-center gap-2 mb-4">
+            <span class="brand-icon" aria-hidden="true">
+                <i class="bi bi-rocket"></i>
+            </span>
+            <span class="brand-title fs-5 fw-bold">Spacecraft Maintenance Station</span>
+        </header>
+
+        <main>
+            @Body
+        </main>
+    </div>
+
+    <footer class="site-footer mt-3">
+        <div class="container py-3">
+            <div class="row g-4">
+                <div class="col-6">
+                    <p class="footer-description mb-0">
+                        Spacecraft Maintenance Station.<br />
+                        Service for every space driver
+                    </p>
+                </div>
+                <div class="col-6">
+                    <p class="footer-contact mb-0">
+                        <i class="bi bi-telephone me-2"></i>
+                        +7 (999) 123-45-67
+                    </p>
+                </div>
+            </div>
+            <hr class="footer-divider my-2" />
+
+            <div class="footer-bottom">
+                <span>
+                    © 2026 SpaceCraftMaintenanceStation. All rights reserved.
+                </span>
+            </div>
+        </div>
+    </footer>
+</div>
+
+@* размещает в layout компоненты для диалогов, уведомлений, контекстных меню и подсказок. 
+Когда календарь вызывает DialogService.OpenAsync(...), диалог отображается благодаря этому блоку. *@
+<RadzenComponents />
