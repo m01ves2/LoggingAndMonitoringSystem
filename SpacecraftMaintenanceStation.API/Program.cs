@@ -48,6 +48,10 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+var factory = app.Services.GetRequiredService<ILoggerFactory>();
+var logger = factory.CreateLogger("MyExperiment");
+logger.LogInformation("Hello from LoggerFactory!");
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment()) {
     app.MapOpenApi();
