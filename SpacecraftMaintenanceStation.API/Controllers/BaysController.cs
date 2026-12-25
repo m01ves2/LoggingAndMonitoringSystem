@@ -4,6 +4,7 @@ using SpacecraftMaintenanceStation.Application.Abstractions.Messaging;
 using SpacecraftMaintenanceStation.Application.Bays.DTO;
 using SpacecraftMaintenanceStation.Application.Bays.GetAll;
 using SpacecraftMaintenanceStation.Application.Common.Models;
+using SpacecraftMaintenanceStation.Domain.Entities;
 
 namespace SpacecraftMaintenanceStation.API.Controllers
 {
@@ -30,6 +31,7 @@ namespace SpacecraftMaintenanceStation.API.Controllers
                 return this.ToActionResult(result.Error!);
             }
 
+            _logger.LogInformation($"Retrieved {result.Data!.Count} maintenance bays (string interpolation)");
             _logger.LogInformation("Retrieved {BayCount} maintenance bays", result.Data!.Count);
 
             //_logger.LogTrace("Trace message");
