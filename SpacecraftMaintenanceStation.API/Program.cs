@@ -57,8 +57,10 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
-var loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
-Console.WriteLine(loggerFactory.GetType().FullName);
+//var loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
+//Console.WriteLine(loggerFactory.GetType().FullName);
+
+app.UseSerilogRequestLogging();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment()) {
