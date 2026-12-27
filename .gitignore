@@ -293,3 +293,4 @@ docs/sources
 /apps/php-chat/dist/
 
 */log.txt
+*/logs/

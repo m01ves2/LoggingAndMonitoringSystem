@@ -9,11 +9,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information() //для Serilog настройка уровней логгирования осуществляется именно так, а не в файле appsettings.json. Но это можно опять включить через настройку .ReadFrom.Configuration()
-    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Error)
+    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+    .MinimumLevel.Override("SpacecraftMaintenanceStation.API.Controllers", LogEventLevel.Error)
     .WriteTo.Console() //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
-     //.WriteTo.File("log.txt") //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
-    .WriteTo.File( "log.txt", restrictedToMinimumLevel: LogEventLevel.Warning) //можно еще и уровень сообщений настроить, для записи в файл
+                       //.WriteTo.File("log.txt") //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
+                       //.WriteTo.File( "log.txt", restrictedToMinimumLevel: LogEventLevel.Warning) //можно еще и уровень сообщений настроить, для записи в файл
+    .WriteTo.File("logs/log.txt", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7) // теперь имя файла лога содержит Day. retainedFileCountLimit отвечает исключительно за максимальное количество сохраняемых файлов, включая текущий.
+                                                                                                   // То есть Rolling Policy определяет создание новых файлов, а Retention Policy — удаление старых.
     .CreateLogger(); //создаём и конфигурируем собственно логгер Serilog.
 
 builder.Services.AddSerilog(); //интегрируем его в инфраструктуру логирования ASP.NET Core.

@@ -30,7 +30,7 @@ namespace SpacecraftMaintenanceStation.API.Controllers
             }
 
             _logger.LogInformation("Retrieved {BayCount} maintenance bays", result.Data!.Count);
-
+            _logger.LogDebug("Testing category override");
             return Ok(result.Data);
         }
 
