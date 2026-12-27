@@ -12,10 +12,12 @@ namespace SpacecraftMaintenanceStation.API.Controllers
     public class BaysController : ControllerBase
     {
         private readonly IQueryHandler<GetAllQuery, Result<IReadOnlyList<BayDTO>>> _getAllQueryHandler;
+        private readonly ILogger<BaysController> _logger;
 
-        public BaysController(IQueryHandler<GetAllQuery, Result<IReadOnlyList<BayDTO>>> getAllQueryHandler)
+        public BaysController(IQueryHandler<GetAllQuery, Result<IReadOnlyList<BayDTO>>> getAllQueryHandler, ILogger<BaysController> logger)
         {
             _getAllQueryHandler = getAllQueryHandler;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -26,6 +28,8 @@ namespace SpacecraftMaintenanceStation.API.Controllers
             if (result.IsFailure) {
                 return this.ToActionResult(result.Error!);
             }
+
+            _logger.LogInformation("Retrieved {BayCount} maintenance bays", result.Data!.Count);
 
             return Ok(result.Data);
         }

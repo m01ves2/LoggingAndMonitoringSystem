@@ -1,9 +1,22 @@
 using Microsoft.EntityFrameworkCore;
+using Serilog;
+using Serilog.Events;
 using SpacecraftMaintenanceStation.Application;
 using SpacecraftMaintenanceStation.Infrastructure;
 using SpacecraftMaintenanceStation.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
+
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information() //для Serilog настройка уровней логгирования осуществляется именно так, а не в файле appsettings.json. Но это можно опять включить через настройку .ReadFrom.Configuration()
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Error)
+    .WriteTo.Console() //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
+     //.WriteTo.File("log.txt") //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
+    .WriteTo.File( "log.txt", restrictedToMinimumLevel: LogEventLevel.Warning) //можно еще и уровень сообщений настроить, для записи в файл
+    .CreateLogger(); //создаём и конфигурируем собственно логгер Serilog.
+
+builder.Services.AddSerilog(); //интегрируем его в инфраструктуру логирования ASP.NET Core.
 
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 builder.Services.AddCors(options =>
@@ -30,6 +43,9 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+var loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
+Console.WriteLine(loggerFactory.GetType().FullName);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment()) {
