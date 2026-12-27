@@ -12,22 +12,31 @@ namespace SpacecraftMaintenanceStation.API.Controllers
     public class BaysController : ControllerBase
     {
         private readonly IQueryHandler<GetAllQuery, Result<IReadOnlyList<BayDTO>>> _getAllQueryHandler;
+        private readonly ILogger<BaysController> _logger;
 
-        public BaysController(IQueryHandler<GetAllQuery, Result<IReadOnlyList<BayDTO>>> getAllQueryHandler)
+        public BaysController(IQueryHandler<GetAllQuery, Result<IReadOnlyList<BayDTO>>> getAllQueryHandler, ILogger<BaysController> logger)
         {
             _getAllQueryHandler = getAllQueryHandler;
+            _logger = logger;
         }
 
         [HttpGet]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
-            var result = await _getAllQueryHandler.Handle(new GetAllQuery(), cancellationToken);
 
-            if (result.IsFailure) {
-                return this.ToActionResult(result.Error!);
+            using (_logger.BeginScope(new Dictionary<string, object>{ ["Operation"] = "GetAll" })) {
+                // Выполнение операции
+                var result = await _getAllQueryHandler.Handle(new GetAllQuery(), cancellationToken);
+
+                if (result.IsFailure) {
+                    return this.ToActionResult(result.Error!);
+                }
+
+                _logger.LogInformation("Retrieved {BayCount} maintenance bays", result.Data!.Count);
+                _logger.LogDebug("Testing category override");
+                return Ok(result.Data);
             }
 
-            return Ok(result.Data);
         }
 
     }
