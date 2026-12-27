@@ -15,12 +15,14 @@ Log.Logger = new LoggerConfiguration()
     .Enrich.WithThreadId()
     .Enrich.WithThreadName()
     .Enrich.WithMachineName()
-    .WriteTo.Console(outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{Application}] {MachineName} ({ThreadId} {ThreadName}) {SourceContext} {Message:lj}{NewLine}{Exception}") //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
+    .WriteTo.Console(outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{Application}] {MachineName} ({ThreadId} {ThreadName} {Operation}) {SourceContext} {Message:lj}{NewLine}{Exception}") //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
                        //.WriteTo.File("log.txt") //пишутся все настроенные сообщения, которые настроены фильтром MinimumLevel
                        //.WriteTo.File( "log.txt", restrictedToMinimumLevel: LogEventLevel.Warning) //можно еще и уровень сообщений настроить, для записи в файл
     .WriteTo.File("logs/log.txt", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7) // теперь имя файла лога содержит Day. retainedFileCountLimit отвечает исключительно за максимальное количество сохраняемых файлов, включая текущий.
                                                                                                    // То есть Rolling Policy определяет создание новых файлов, а Retention Policy — удаление старых.
     .Enrich.WithProperty("Application", "SpacecraftMaintenanceStation")
+    .Enrich.FromLogContext() // о добавить свойство только на время выполнения конкретной операции.
+                             // Например, при обработке заявки на обслуживание хочется, чтобы все связанные с ней сообщения содержали MaintenanceRequestId, включая сообщения из Application и Infrastructure. Использование - в коде контроллера
     .CreateLogger(); //создаём и конфигурируем собственно логгер Serilog.
 
 builder.Services.AddSerilog(); //интегрируем его в инфраструктуру логирования ASP.NET Core.
