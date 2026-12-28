@@ -1,0 +1,21 @@
+docker pull datalust/seq:latest
+
+docker images
+
+docker volume create seq-data
+
+docker volume ls
+
+docker volume inspect seq-data
+
+docker run -d \
+  --name seq \
+  -e ACCEPT_EULA=Y \
+  -e SEQ_FIRSTRUN_ADMINPASSWORD='YOUR_DEV_PASSWORD' \
+  -v seq-data:/data \
+  -p 127.0.0.1:5341:80 \
+  datalust/seq:latest
+
+docker ps
+
+http://localhost:5341 (login: admin, password=oRgI38rWkh, new_password=YOUR_NEW_DEV_PASSWORD)
