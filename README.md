@@ -1,34 +1,38 @@
-# Spacecraft Maintenance Station
+# Logging & Monitoring System
 
-Spacecraft Maintenance Station is a web application for booking maintenance bays. The weekly calendar shows requests for the selected bay and lets you create or reschedule bookings.
+A .NET learning project based on Spacecraft Maintenance Station, focused on structured logging, centralized log management, and application diagnostics.
 
 ## Features
 
-- View the weekly schedule for each maintenance bay.
-- Create a maintenance request by selecting a time slot. Edit its details or reschedule it by dragging or resizing its calendar entry.
-- See request statuses on the calendar and receive feedback when a booking conflicts with an existing one.
+- Built-in ASP.NET Core logging with `ILogger<T>` and a custom file logging provider.
+- Structured logging with Serilog, console and rolling file sinks, enrichers, and scopes.
+- HTTP request logging with response status codes and execution times.
+- Centralized logging with Seq: event filtering, queries, signals, dashboards, and retention policies.
+- Database failure simulation and error diagnostics.
 
-## Architecture
+## Tech Stack
 
-| Project | Responsibility |
-| --- | --- |
-| Domain | Maintenance bays, requests, and business rules |
-| Application | Use cases, booking validation, and persistence interfaces |
-| Infrastructure | PostgreSQL persistence through EF Core, migrations, and initial data |
-| API | ASP.NET Core endpoints for bays and maintenance requests |
-| BlazorWasm | Blazor WebAssembly frontend with Radzen Scheduler |
-| Tests | Automated tests |
+- .NET 10 / ASP.NET Core Web API
+- Blazor WebAssembly / Nginx
+- PostgreSQL 16 / EF Core
+- Serilog / Seq
+- Docker Compose
 
-Docker Compose runs PostgreSQL, the ASP.NET Core API, and nginx. nginx serves the Blazor WebAssembly frontend and forwards API requests to the backend.
+## Quick Start
 
-## Run the application
-
-Follow the [Docker setup guide](README-docker.md) to build and start the stack. On the Docker host, open [http://localhost:8088](http://localhost:8088). On the first run against an empty database, the API creates three maintenance bays. Select a bay and book a future slot to add the first request to the calendar.
-
-## Run the tests
-
-With the .NET 10 SDK installed, run this command from the repository root:
+Create a local `.env` file in the repository root and set `SEQ_ADMIN_PASSWORD`. Do not commit this file.
 
 ```bash
-dotnet test SpacecraftMaintenanceStation.slnx
+docker compose up -d --build
 ```
+
+| Service | Local URL or address |
+|---|---|
+| Web UI | http://localhost:8089 |
+| API | http://127.0.0.1:5120 |
+| Seq | http://127.0.0.1:5341 |
+| PostgreSQL | 127.0.0.1:5434 |
+
+PostgreSQL and Seq use persistent Docker volumes. The API and Seq communicate through the internal Compose network.
+
+The project has been deployed on Windows (Docker Desktop) and Ubuntu Linux (Docker Engine).
