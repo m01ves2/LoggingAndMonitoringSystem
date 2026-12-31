@@ -2,7 +2,7 @@ services:
   db:
     image: postgres:16
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:5434:5432"
     environment:
       POSTGRES_DB: spacecraft_maintenance
       POSTGRES_USER: spacecraft
@@ -24,12 +24,13 @@ services:
       db:
         condition: service_healthy
     environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
       ASPNETCORE_URLS: "http://0.0.0.0:8080"
       ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=spacecraft_maintenance;Username=spacecraft;Password=spacecraft_local_dev"
       DemoData__ResetOnStartup: "false"
       Serilog__WriteTo__2__Args__serverUrl: "http://seq:80"
     ports:
-      - "127.0.0.1:5110:8080"
+      - "127.0.0.1:5120:8080"
 
   wasm:
     image: logging-monitoring-wasm:dev
@@ -38,7 +39,7 @@ services:
       dockerfile: SpacecraftMaintenanceStation.BlazorWasm/Dockerfile
     depends_on: [api]  
     ports:
-      - "8088:80"
+      - "8089:80"
 
   seq:
     image: datalust/seq:latest
@@ -46,7 +47,7 @@ services:
       - "127.0.0.1:5341:80"
     environment:
       ACCEPT_EULA: "Y"
-      SEQ_FIRSTRUN_ADMINPASSWORD: "${SEQ_ADMIN_PASSWORD}"
+      SEQ_FIRSTRUN_ADMINPASSWORD: "${SEQ_ADMIN_PASSWORD:?Password is required}"
       #Индекс 2 здесь соответствует третьему элементу массива WriteTo:
     volumes:
       - seq-data:/data
